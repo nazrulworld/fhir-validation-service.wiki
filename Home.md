@@ -1,34 +1,61 @@
 # FHIR Validation Service Wiki
 
-Welcome to the FHIR Validation Service wiki! This service provides a high-performance FHIR resource validation solution built with Vert.x, PostgresSQL.
+A horizontally scalable FHIR resource validation service built with Vert.x, HAPI FHIR and PostgreSQL.
 
-## Overview
+It validates FHIR resources (STU3, R4, R4B, R5) against the base specification, stored Implementation Guide (IG)
+packages and custom profiles. Any number of identical instances can run against one PostgreSQL database; changes to
+IGs and profiles reach every instance within seconds, without restarts.
 
-The FHIR Validation Service offers a RESTFul API for validating FHIR resources against standard profiles and implementation guides. 
-It supports both FHIR versions STU3, R4, R4B and R5.
+## Key features
 
-### Key Features
+- ✅ Validate FHIR resources against the base specification, IGs and custom profiles
+- 📦 Store IG packages by upload, from a package registry, or from an approved https URL; dependencies are resolved
+- 📄 Results as a JSON summary or a FHIR `OperationOutcome` (JSON or XML)
+- ⚖️ Horizontal scaling: stateless instances share one PostgreSQL database
+- 🔐 Administrator API keys for IG and profile management; anonymous validation can be switched off
+- 🩺 Liveness, readiness and Prometheus metrics; graceful shutdown on SIGTERM
+- 🐳 Container images for x86_64 and arm64 on `ghcr.io/nazrulworld/fhir-validation-service`
 
-- ✅ Validate FHIR resources against standard and custom profiles
-- 📦 Manage and use Implementation Guides (IGs)
-- ⚡ High-performance validation, powered by Vert.X
-- 🗄️ Persistent storage with PostgresSQL
+## Pages
 
-## Quick Navigation
+- [[Installation Guide]]: Docker Compose with the published image, Compose from a source checkout, or the jar with
+  your own PostgreSQL
+- [[API Documentation]]: endpoints, requests and responses
 
-- [[Installation Guide]] - Setup and deployment instructions
-- [[API Documentation]] - Complete API reference
-- [[Configuration]]—Environment variables and settings
-- [[Implementation Guides]] - Managing and using IGs
-- [[Development Guide]]—Building and contributing
-- [[Troubleshooting]]—Common issues and solutions
+## Reference (in the repository)
 
-## System Requirements
+- [Configuration](https://github.com/nazrulworld/fhir-validation-service/blob/main/specs/001-service-hardening/contracts/configuration.md):
+  every environment variable, with defaults and bounds
+- [OpenAPI definition](https://github.com/nazrulworld/fhir-validation-service/blob/main/src/main/resources/openapi.yaml)
+- [Upgrading from 0.1.x to 1.0](https://github.com/nazrulworld/fhir-validation-service/blob/main/docs/upgrade-1.0.md)
+- [Changelog](https://github.com/nazrulworld/fhir-validation-service/blob/main/CHANGELOG.md)
+- [Load tests](https://github.com/nazrulworld/fhir-validation-service/blob/main/perf/README.md)
+- [Releases](https://github.com/nazrulworld/fhir-validation-service/releases): jar, `compose.yaml` and environment
+  template
 
-- Java 11 or higher
-- Docker and Docker Compose
-- Maven (for local development)
+## System requirements
 
-## Quick Start
+- Docker with Compose v2, **or** Java 17 or later with your own PostgreSQL
+- PostgreSQL 16
+- About 2 GB of memory per instance
+- Java 17 and Maven, only to build from source
 
-For the fastest way to get started, use Docker Compose:
+## Quick start
+
+```bash
+mkdir fhir-validation && cd fhir-validation
+cat > .env <<EOF
+FV_TAG=1.0.0
+PG_PASSWORD=$(openssl rand -hex 24)
+FV_ADMIN_API_KEY=$(openssl rand -hex 32)
+EOF
+# create compose.yaml as shown in the Installation Guide (option A), then:
+docker compose up -d --wait
+curl -fsS http://127.0.0.1:8880/health/readiness
+
+curl -X POST http://127.0.0.1:8880/R4/validate \
+  -H 'Content-Type: application/fhir+json' \
+  --data '{"resourceType":"Patient","active":true}'
+```
+
+See the [[Installation Guide]] for the full steps, the other installation options, upgrades and backups.
