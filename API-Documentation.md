@@ -93,7 +93,7 @@ The FHIR Validation Service API is a Vert.x-based service with PostgreSQL suppor
   ```json
   {
     "igPackageId": "string",
-    "igPackageVersion": "string" // defaults to "latest"
+    "igPackageVersion": "string"
   }
   ```
 
@@ -128,7 +128,7 @@ The FHIR Validation Service API is a Vert.x-based service with PostgreSQL suppor
 - **Schema**:
   ```json
   {
-    "url": "string" // URI format
+    "url": "string"
   }
   ```
 
@@ -139,7 +139,7 @@ The FHIR Validation Service API is a Vert.x-based service with PostgreSQL suppor
       ```json
       {
         "status": "success",
-        "profileUrl": "string" // URI format
+        "profileUrl": "string"
       }
       ```
 - **400**: Invalid request or profile
@@ -149,8 +149,7 @@ The FHIR Validation Service API is a Vert.x-based service with PostgreSQL suppor
 ---
 
 ### 6. Upload Implementation Guide Package
-**POST** `/igs/upload`  
-探索
+**POST** `/igs/upload`
 
 **Operation ID**: `igPackageApiUploadIg`  
 **Summary**: Upload and register an Implementation Guide package  
@@ -162,7 +161,7 @@ The FHIR Validation Service API is a Vert.x-based service with PostgreSQL suppor
 - **Schema**:
   ```json
   {
-    "file": "binary" // IG package file
+    "file": "binary"
   }
   ```
 
@@ -191,10 +190,10 @@ The FHIR Validation Service API is a Vert.x-based service with PostgreSQL suppor
 - **Schema**:
   ```json
   {
-    "downloadUrl": "string", // URI format
+    "downloadUrl": "string",
     "name": "string",
-    "version": "string", // defaults to "latest"
-    "includeDependency": true // defaults to true
+    "version": "string",
+    "includeDependency": true
   }
   ```
 
@@ -263,11 +262,11 @@ The FHIR Validation Service API is a Vert.x-based service with PostgreSQL suppor
 ### HealthResponse
 ```json
 {
-  "status": "string", // UP or DOWN
-  "timestamp": "integer", // int64
+  "status": "string",
+  "timestamp": "integer",
   "postgres": {
-    "status": "string", // UP or DOWN
-    "responseTime": "integer", // int64
+    "status": "string",
+    "responseTime": "integer",
     "error": "string"
   },
   "error": "string"
@@ -311,7 +310,7 @@ The FHIR Validation Service API is a Vert.x-based service with PostgreSQL suppor
   "valid": "boolean",
   "errors": [
     {
-      "severity": "string", // FATAL, ERROR, INFORMATION
+      "severity": "string",
       "location": "string",
       "message": "string"
     }
