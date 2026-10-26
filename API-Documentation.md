@@ -12,7 +12,7 @@ and custom profiles. This page is generated from the
 - **Errors** are RFC 9457 problem documents (`application/problem+json`), see [Problem](#problem).
 - **Correlation id**: every response carries an `X-Request-Id` header. Error bodies repeat it as `correlationId`.
 - **FHIR version** path parameter (`{version}`): `STU3`, `R4`, `R4B` or `R5`, case-insensitive. Anything else is
-  rejected with a `unsupported-fhir-version` problem.
+  rejected with an `unsupported-fhir-version` problem.
 - **Overload**: when an instance is at its admission limit, or not ready, it answers **503** with a `Retry-After`
   header.
 
