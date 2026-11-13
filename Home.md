@@ -12,7 +12,7 @@ IGs and profiles reach every instance within seconds, without restarts.
 - 📦 Store IG packages by upload, from a package registry, or from an approved https URL; dependencies are resolved
 - 📄 Results as a JSON summary or a FHIR `OperationOutcome` (JSON or XML)
 - ⚖️ Horizontal scaling: stateless instances share one PostgreSQL database
-- 🔐 Administrator API keys for IG and profile management; anonymous validation can be switched off
+- 🔐 API keys for everything: ADMIN keys for IG management, VALIDATE keys for validation
 - 🩺 Liveness, readiness and Prometheus metrics; graceful shutdown on SIGTERM
 - 🐳 Container images for x86_64 and arm64 on `ghcr.io/nazrulworld/fhir-validation-service`
 
@@ -27,7 +27,6 @@ IGs and profiles reach every instance within seconds, without restarts.
 - [Configuration](https://github.com/nazrulworld/fhir-validation-service/blob/main/specs/001-service-hardening/contracts/configuration.md):
   every environment variable, with defaults and bounds
 - [OpenAPI definition](https://github.com/nazrulworld/fhir-validation-service/blob/main/src/main/resources/openapi.yaml)
-- [Upgrading from 0.1.x to 1.0](https://github.com/nazrulworld/fhir-validation-service/blob/main/docs/upgrade-1.0.md)
 - [Changelog](https://github.com/nazrulworld/fhir-validation-service/blob/main/CHANGELOG.md)
 - [Load tests](https://github.com/nazrulworld/fhir-validation-service/blob/main/perf/README.md)
 - [Releases](https://github.com/nazrulworld/fhir-validation-service/releases): jar, `compose.yaml` and environment

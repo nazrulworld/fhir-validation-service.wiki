@@ -23,7 +23,7 @@ API keys are sent as `Authorization: Bearer <key>`.
 | Operations | Key required |
 |------------|--------------|
 | Upload or register an IG, include an IG, register a profile | always an **ADMIN** key (the bootstrap key is `FV_ADMIN_API_KEY`) |
-| Validation and read operations | none by default; a **VALIDATE** or **ADMIN** key when `FV_AUTH_ANONYMOUS_VALIDATE=false` |
+| Validation and read operations | a **VALIDATE** or **ADMIN** key (`401` without one) |
 | Health and metrics | none |
 
 When a key is required, a missing, unknown or insufficient key answers **401** (`unauthorized`) or **403**

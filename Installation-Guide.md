@@ -3,9 +3,6 @@
 This page explains how to install and run the FHIR Validation Service 1.0. It matches the
 [README](https://github.com/nazrulworld/fhir-validation-service#installation). For the API itself, see [[API Documentation]].
 
-> Upgrading from 0.1.x? Read [upgrade-1.0.md](https://github.com/nazrulworld/fhir-validation-service/blob/main/docs/upgrade-1.0.md)
-> first: the database is no longer bundled in the container, and data must be moved once.
-
 ## Requirements
 
 - One of:
