@@ -30,8 +30,8 @@ Whichever you choose, you need an **administrator API key**: 32-128 characters o
 openssl rand -hex 32
 ```
 
-Without `FV_ADMIN_API_KEY` the service still validates, but refuses every administrative call (IG upload, include-ig,
-profile registration).
+Without `FV_ADMIN_API_KEY` the service still validates, but refuses every administrative call (IG upload and
+registration, including or excluding an IG with `/{version}/validator`, sharing and ownership changes).
 
 ### Option A: Docker Compose with the published image
 
