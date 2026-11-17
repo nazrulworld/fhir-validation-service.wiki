@@ -6,6 +6,10 @@ It validates FHIR resources (STU3, R4, R4B, R5) against the base specification, 
 packages and custom profiles. Any number of identical instances can run against one PostgreSQL database; changes to
 IGs and profiles reach every instance within seconds, without restarts.
 
+📖 Read this guide as a website, with search and a dark mode:
+<https://nazrulworld.github.io/fhir-validation-service/>. It is published from this wiki automatically after every
+edit.
+
 ## Key features
 
 - ✅ Validate FHIR resources against the base specification, IGs and custom profiles
@@ -29,6 +33,8 @@ IGs and profiles reach every instance within seconds, without restarts.
 - [OpenAPI definition](https://github.com/nazrulworld/fhir-validation-service/blob/main/src/main/resources/openapi.yaml)
 - [Changelog](https://github.com/nazrulworld/fhir-validation-service/blob/main/CHANGELOG.md)
 - [Load tests](https://github.com/nazrulworld/fhir-validation-service/blob/main/perf/README.md)
+- [Operations](https://github.com/nazrulworld/fhir-validation-service/blob/main/docs/operations.md): procedures for
+  running the service (served FHIR versions, public mode, seeded keys, startup failures, usage records)
 - [Releases](https://github.com/nazrulworld/fhir-validation-service/releases): jar, `compose.yaml` and environment
   template
 
