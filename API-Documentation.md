@@ -2,9 +2,10 @@
 
 The FHIR Validation Service API validates FHIR resources (STU3, R4, R4B, R5) against the core specification or one
 included Implementation Guide (IG) package, and manages stored IG packages and validator contexts. This page is
-generated from the
+based on the
 [OpenAPI definition](https://github.com/nazrulworld/fhir-validation-service/blob/main/src/main/resources/openapi.yaml)
-(API version **1.0.0**); when the two disagree, the OpenAPI file wins.
+(API version **1.1.0**), which the documentation site also renders as a full reference; when the two disagree, the
+OpenAPI file wins.
 
 **Base URL**: `http://localhost:8880` (replace with your server). To install the service, see [[Installation Guide]].
 
@@ -21,7 +22,9 @@ generated from the
 - **Propagation**: administrative changes are committed to the shared database and applied by every instance within
   the propagation window, without restarts.
 - **Overload**: when an instance is at its admission limit, or not ready, it answers **503** with a `Retry-After`
-  header.
+  header. Retry after that many seconds, on the same or another instance.
+- **Limits**: a request body may be at most `FV_HTTP_MAX_BODY_MB` (20 MB by default). IG uploads are limited instead
+  by `FV_PACKAGE_MAX_COMPRESSED_MB` (50 MB by default).
 
 ## Authentication
 
@@ -32,6 +35,11 @@ API keys are sent as `Authorization: Bearer <key>`. Every key belongs to an orga
 | Validation and package reads (`/dependencies`, `/conformance`) | a **VALIDATE** or **ADMIN** key |
 | Upload or register an IG, `POST`/`PATCH`/`DELETE /{version}/validator`, `PATCH /igs/{name}/{version}` | an **ADMIN** key, from an allowed network when `FV_AUTH_ADMIN_CIDRS` is set |
 | Health and metrics | none |
+
+In the tables below, **validate** means a VALIDATE or ADMIN key, and **admin** an ADMIN key.
+
+`/metrics` and `/health` need no key and show package names, revisions and counts. If that matters in your
+deployment, restrict them at the reverse proxy to your monitoring network.
 
 - **401** `unauthorized`: no valid key (missing, malformed, unknown, revoked or expired); the response doesn't say
   which, and carries `WWW-Authenticate: Bearer`.
@@ -104,8 +112,18 @@ Use it for readiness probes and load balancer health checks. Operation id `healt
 
 #### GET /metrics
 
-Prometheus metrics in the text exposition format (`text/plain`), for example `fv_validations_total`,
-`fv_validation_seconds`, `fv_validation_pending` and `fv_config_revision`. Operation id `metricsApiScrape`.
+Prometheus metrics in the text exposition format (`text/plain`). Operation id `metricsApiScrape`. Among them:
+
+- validation: `fv_validations_total` (by outcome), `fv_validation_seconds`, `fv_validation_pending`,
+  `fv_validations_tx_source_total` (by terminology source, 1.1.0)
+- validator contexts: `fv_validator_ready`, `fv_validator_contexts`, `fv_snapshot_package_size_bytes`,
+  `fv_config_revision`
+- shared package definitions (1.1.0): `fv_packages_shared_entries`, `fv_packages_shared_expanded_bytes`,
+  `fv_packages_shared_retained_estimate_bytes`, `fv_packages_shared_lookups_total`
+- terminology code cache (1.1.0): `fv_tx_code_cache_size`, `fv_tx_code_cache_misses_total`,
+  `fv_tx_code_cache_invalidations_total`
+
+Scrape the endpoint for the full set.
 
 ---
 
@@ -125,6 +143,8 @@ an IG version that was included with [`POST /{version}/validator`](#post-version
 | `version` | path | yes | FHIR version: `STU3`, `R4`, `R4B` or `R5` |
 | `ig` | query | no | The one IG package to validate against: `name#version`, `name#latest` or `name` (at most 256 characters). Without a version, or with `latest`, the highest included version you may use is chosen and the response reports it. A version series such as `name#1.2.x` is rejected (400). The trial validator key, and every caller in public mode, can name shareable packages only |
 | `profile` | query | no | Comma-separated canonical URLs of profiles to validate against, in addition to `meta.profile`. Each must be defined by the chosen `ig` package, its dependencies or the core specification (the core specification only when `ig` is absent), and is matched exactly against `url` or `url\|version`. Profiles are never downloaded. At most 10 distinct profiles, each at most 1024 characters |
+| `tx` | query | no | Terminology server for this request only (1.1.0): an http(s) base URL, at most 512 characters, without query, fragment or user info. It must be on the HL7 terminology registry's allowlist for this FHIR version; no call is made to a server that is not allowed. The resource itself is never sent to the server. Not allowed with `txMode=none` |
+| `txMode` | query | no | Terminology mode for this request only (1.1.0): `none`, `server` or `ecosystem` (exact lower-case values). Absent: the context's mode, or `server` when only `tx` is given |
 
 **Request body** (required): the resource, as `application/json` or `application/fhir+json`, or as
 `application/xml`, `application/fhir+xml` or `text/xml`.
@@ -144,17 +164,34 @@ an IG version that was included with [`POST /{version}/validator`](#post-version
 | `X-Validation-Context` | The IG package (`name#version`) the result came from, or `base` for the core-only context |
 | `X-Validation-Context-Owner` | Short name of the organisation owning the context (the system organisation for `base`) |
 | `X-Validation-Context-Shareable` | `true` or `false` |
+| `X-Tx-Mode` | Terminology mode used: `none`, `server` or `ecosystem` (1.1.0) |
+| `X-Tx-Server` | Base URL of the terminology server used. For `ecosystem`, the `tx` value or the context's server; absent when the registry's default server is used, and for `none` (1.1.0) |
+| `X-Tx-Source` | `request` (`tx` or `txMode` given) or `context` (the context's default) (1.1.0) |
 
 **Terminology.** A context whose terminology mode is `server` or `ecosystem` checks codes that can't be decided from
 its packages with an allowlisted terminology server. A code that could not be checked (server unavailable, time budget
 used up, no permitted server) is reported as a warning, never an error, and the answer is still 200.
+
+The context's setting is the default. `tx` and `txMode` choose another setting for one request, without a rebuild.
+With D the context's setting (`none` for the base context and for a context without one):
+
+| Request | Setting used |
+|---------|--------------|
+| neither | D |
+| only `tx` | D's mode if it is `server` or `ecosystem`, otherwise `server`; with server `tx` |
+| `txMode=server` | server `tx`, otherwise D's server (400 `invalid-request` when there is neither) |
+| `txMode=ecosystem` | the registry's routing, with `tx` (or D's server, if D is `ecosystem`) as the default server |
+| `txMode=none` | no terminology server (400 `invalid-request` together with `tx`) |
+
+During a rolling upgrade, instances still on 1.0.0 ignore `tx` and `txMode`: they answer with the context's setting and
+without the `X-Tx-*` headers. Rely on them once every instance runs 1.1.0.
 
 **Responses**
 
 | Status | Meaning |
 |--------|---------|
 | 200 | Validation completed, **whether the resource is valid or not**: check `valid` or the OperationOutcome issues |
-| 400 | `invalid-resource` (the body is not FHIR, with `issues`); `invalid-request` (e.g. a malformed `ig`, profile limits, an `ig` package for another FHIR version, or a stored version that is not included for this FHIR version); `unknown-profile` (a requested profile is not available, with `unresolvedProfiles`; nothing is validated) |
+| 400 | `invalid-resource` (the body is not FHIR, with `issues`); `invalid-request` (e.g. a malformed `ig`, profile limits, an `ig` package for another FHIR version, a stored version that is not included for this FHIR version, a malformed `tx` or `txMode`, or `tx` with `txMode=none`); `unknown-profile` (a requested profile is not available, with `unresolvedProfiles`; nothing is validated); `tx-server-not-registered` (the `tx` server is not on the allowlist for this FHIR version) |
 | 401 | `unauthorized` |
 | 403 | `forbidden`: the key's organisation is deactivated |
 | 404 | `package-not-found`: the `ig` package is not stored, or the caller may not use it |
@@ -163,28 +200,79 @@ used up, no permitted server) is reported as a warning, never an error, and the 
 | 415 | `unsupported-media-type` |
 | 424 | `dependency-not-found`: a dependency of the `ig` package is not available to the caller (not named) |
 | 500 | `internal-error` |
-| 503 | `not-ready` (an included context is still being built or rebuilt), `overloaded` or `insufficient-capacity`, with `Retry-After` |
+| 503 | `not-ready` (an included context is still being built or rebuilt), `overloaded`, with `Retry-After`; `tx-registry-unavailable` (`tx` given, and no registry list was ever obtained) |
 
-**Example**
+**Examples**
+
+A resource with two errors, against the core specification. The answer is 200 with `"valid": false`:
 
 ```bash
-curl -X POST 'http://localhost:8880/R4/validate?ig=hl7.fhir.dk.core%233.4.0' \
+curl -X POST http://localhost:8880/R4/validate \
   -H "Authorization: Bearer $FV_VALIDATOR_API_KEY" \
   -H 'Content-Type: application/fhir+json' \
-  --data '{"resourceType":"Patient","active":true}'
+  --data '{"resourceType":"Patient","active":true,"gender":"unknown-value","birthDate":"2020-13-45"}'
 ```
 
 ```json
 {
-  "valid": true,
-  "messages": [],
+  "valid": false,
+  "messages": [
+    {"severity": "ERROR", "location": "Patient.gender",
+     "message": "Unknown code 'http://hl7.org/fhir/administrative-gender#unknown-value'"},
+    {"severity": "ERROR", "location": "Patient.gender",
+     "message": "The value provided ('unknown-value') was not found in the value set 'AdministrativeGender' (http://hl7.org/fhir/ValueSet/administrative-gender|4.0.1), and a code is required from this value set ..."},
+    {"severity": "ERROR", "location": "Patient.birthDate", "message": "Not a valid date format: '2020-13-45'"},
+    {"severity": "WARNING", "location": "Patient",
+     "message": "Constraint failed: dom-6: 'A resource should have narrative for robust management' (defined in http://hl7.org/fhir/StructureDefinition/DomainResource) (Best Practice Recommendation)"}
+  ],
   "fhirVersion": "R4",
   "appliedProfiles": [],
-  "igPackage": "hl7.fhir.dk.core#3.4.0",
+  "igPackage": null,
   "igOwner": "system",
   "igShareable": true
 }
 ```
+
+A warning alone does not make a resource invalid: `{"resourceType":"Patient","active":true}` answers `"valid": true`
+with the `dom-6` warning above, because it has no narrative (`text`).
+
+The same request with `-H 'Accept: application/fhir+json'` answers a FHIR `OperationOutcome`. Each message becomes an
+`issue`: `severity` in lower case, `diagnostics` holding the message, `expression` the FHIRPath location, `location`
+the path plus the line and column in the request body, and the validator's message id in `details` and an extension
+(first issue shown; extensions shortened):
+
+```json
+{
+  "resourceType": "OperationOutcome",
+  "issue": [
+    {
+      "extension": [
+        {"url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-line", "valueInteger": 1},
+        {"url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-issue-col", "valueInteger": 65},
+        {"url": "http://hl7.org/fhir/StructureDefinition/operationoutcome-message-id", "valueString": "Terminology_PassThrough_TX_Message"}
+      ],
+      "severity": "error",
+      "code": "processing",
+      "details": {"coding": [{"system": "http://hl7.org/fhir/java-core-messageId", "code": "Terminology_PassThrough_TX_Message"}]},
+      "diagnostics": "Unknown code 'http://hl7.org/fhir/administrative-gender#unknown-value'",
+      "location": ["Patient.gender", "Line[1] Col[65]"],
+      "expression": ["Patient.gender"]
+    }
+  ]
+}
+```
+
+Against an included IG, and checking codes offline for this request only:
+
+```bash
+curl -X POST 'http://localhost:8880/R4/validate?ig=hl7.fhir.dk.core%233.4.0&txMode=none' \
+  -H "Authorization: Bearer $FV_VALIDATOR_API_KEY" \
+  -H 'Content-Type: application/fhir+json' \
+  --data @patient.json
+```
+
+The response then carries `X-Validation-Context: hl7.fhir.dk.core#3.4.0`, `X-Tx-Mode: none` and
+`X-Tx-Source: request`, and the body reports `"igPackage": "hl7.fhir.dk.core#3.4.0"`.
 
 ---
 
@@ -206,7 +294,7 @@ included changes nothing, and the response reports the existing owner and sharin
 | `igPackageId` | string | yes | | Package name |
 | `igPackageVersion` | string | no | `latest` | An exact version, `latest` (the highest stored version), or a version series `N.x`, `N.x.x` or `N.N.x` (the highest matching stored version your organisation may use). The context is pinned to that concrete version; storing a newer matching version later does not change it |
 | `shareable` | boolean | no | `true` | Sharing of a newly included context. `false` is allowed only when your organisation owns the package (or you are the system organisation). Ignored, with a warning, when the context is already included |
-| `terminology` | [TerminologySettings](#terminologysettings) | no | | Terminology mode of the new context. Ignored, with a warning, for an already included context; change it with PATCH |
+| `terminology` | [TerminologySettings](#terminologysettings) | no | | Terminology setting of the new context: its default, which a validation request can override with `tx`/`txMode`. Ignored, with a warning, for an already included context; change it with PATCH (no rebuild) |
 
 **Responses**
 
@@ -233,9 +321,10 @@ curl -H "Authorization: Bearer $FV_ADMIN_API_KEY" -H 'Content-Type: application/
 
 Change sharing, ownership or terminology of an included context. The context's owner or the system organisation may
 change `shareable`; only the system organisation may transfer ownership (`owner`) to another active organisation.
-Access changes take effect without a rebuild. A terminology change rebuilds the context on every instance; the old
-context serves until the new one is ready. Also works for a context that is inactive because its FHIR version is not
-enabled: the change is stored and applies when the version is enabled again. Operation id
+Access changes take effect without a rebuild. Since 1.1.0 a terminology change doesn't rebuild the context either: it
+applies from the next validation on every instance, within the propagation window, and setting the same terminology
+again changes nothing. Also works for a context that is inactive because its FHIR version is not enabled: the change is
+stored and applies when the version is enabled again. Operation id
 `validatorApiChangeIncludedIg`.
 
 **Parameters**: `version` (path), `ig` (query, required): the exact included version, `name#version`; no `latest`.
@@ -365,7 +454,7 @@ organisation stored gives 409 `conflict`.
 
 ```bash
 curl -H "Authorization: Bearer $FV_ADMIN_API_KEY" -H 'Content-Type: application/json' \
-  --data '{"name":"hl7.fhir.us.core","version":"7.0.0"}' \
+  --data '{"name":"hl7.fhir.dk.core","version":"3.4.0"}' \
   http://localhost:8880/igs/register
 ```
 
@@ -411,6 +500,8 @@ Declared dependencies of a stored IG package. Operation id `igPackageApiGetDepen
 #### GET /igs/{name}/{version}/conformance
 
 > **Deprecated.** Despite its path, this is not a conformance report: it lists the files in a stored IG package.
+> There is no replacement endpoint and no removal date yet; to inspect a package's contents, open the archive itself
+> (for example from the package registry).
 
 Operation id `igPackageApiGenerateConformanceReport`.
 
@@ -584,9 +675,34 @@ RFC 9457 problem details, media type `application/problem+json`.
 }
 ```
 
-Problem types (appended to `https://nazrulworld.github.io/fhir-validation-service/problems/`): `invalid-request`,
-`invalid-resource`, `unknown-profile`, `unsupported-fhir-version`, `unauthorized`, `forbidden`, `not-found`,
-`conflict`, `package-not-found`, `dependency-not-found`, `package-source-not-allowed`, `package-too-large`,
-`package-unsafe`, `fhir-version-disabled`, `tx-server-not-registered`, `tx-registry-unavailable`,
-`unsupported-media-type`, `not-acceptable`, `payload-too-large`, `overloaded`, `insufficient-capacity`, `not-ready`,
-`internal-error`.
+Every problem `type` is `https://nazrulworld.github.io/fhir-validation-service/problems/<type>`; the `<type>`
+values are listed below.
+
+### Problem types
+
+| Type | Status | Meaning | What to do |
+|------|--------|---------|------------|
+| <a id="invalid-request"></a>`invalid-request` | 400 | The request is malformed: a parameter, a body field or a combination of them | Read `detail` and fix the request |
+| <a id="invalid-resource"></a>`invalid-resource` | 400 | The body is not a FHIR resource that can be parsed; `issues` says why | Fix the resource's syntax. A resource that parses but is invalid answers 200 with `"valid": false` instead |
+| <a id="unknown-profile"></a>`unknown-profile` | 400 | A requested `profile` is not defined by the chosen IG, its dependencies or the core specification; `unresolvedProfiles` lists them. Nothing is validated | Check the URLs, or name the `ig` that defines them |
+| <a id="unsupported-fhir-version"></a>`unsupported-fhir-version` | 400 | The `{version}` path segment is not `STU3`, `R4`, `R4B` or `R5`, or this deployment doesn't serve it | See `fhirVersions.served` in `GET /health` |
+| <a id="package-source-not-allowed"></a>`package-source-not-allowed` | 400 | `downloadUrl` names a host that is not in `FV_PACKAGE_SOURCES` | Use a registry name, or ask the operator to allow the host |
+| <a id="tx-server-not-registered"></a>`tx-server-not-registered` | 400 | The terminology server is not on the HL7 registry's allowlist for this FHIR version | Use a server the registry lists, written exactly as listed |
+| <a id="unauthorized"></a>`unauthorized` | 401 | No valid API key (missing, malformed, unknown, revoked or expired) | Send `Authorization: Bearer <key>` with a valid key |
+| <a id="forbidden"></a>`forbidden` | 403 | The key's role doesn't allow this, its organisation is deactivated, or an administrative call came from outside `FV_AUTH_ADMIN_CIDRS` | Use an ADMIN key, from an allowed network |
+| <a id="not-found"></a>`not-found` | 404 | No endpoint matches the request path | Check the path, and the `{version}` segment |
+| <a id="package-not-found"></a>`package-not-found` | 404 | The IG package or context is not stored or included, or the caller may not use it | Register or upload the package, then include it for this FHIR version |
+| <a id="method-not-allowed"></a>`method-not-allowed` | 405 | The path exists, but not with this HTTP method | Check the method in the endpoint table |
+| <a id="not-acceptable"></a>`not-acceptable` | 406 | `Accept` asks for a format the endpoint can't produce | Use one of the formats listed for the endpoint |
+| <a id="conflict"></a>`conflict` | 409 | Another organisation already stored this `name#version` | Use a different version, or ask the system organisation |
+| <a id="package-too-large"></a>`package-too-large` | 413 | The package archive is too large, or its validator context would not fit in this instance's heap | Raise `FV_PACKAGE_MAX_COMPRESSED_MB` or `FV_MEMORY_LIMIT` (the JVM heap) |
+| <a id="payload-too-large"></a>`payload-too-large` | 413 | The request body is larger than `FV_HTTP_MAX_BODY_MB` | Send a smaller resource, or raise the limit |
+| <a id="unsupported-media-type"></a>`unsupported-media-type` | 415 | `Content-Type` is not one the endpoint accepts | Use `application/fhir+json`, `application/fhir+xml` or another listed type |
+| <a id="package-unsafe"></a>`package-unsafe` | 422 | The archive was refused for safety: path traversal, too many entries, or too high an expansion ratio | Check the archive; it is not a normal IG package |
+| <a id="fhir-version-disabled"></a>`fhir-version-disabled` | 422 | The FHIR version is supported but not enabled on this deployment (`FV_ENABLED_FHIR_VERSIONS`) | Use an enabled version, or ask the operator to enable it |
+| <a id="dependency-not-found"></a>`dependency-not-found` | 424 | A dependency of the IG package is not available to the caller (it is not named) | Ask the owner to share it, or store your own copy |
+| <a id="internal-error"></a>`internal-error` | 500 | An unexpected error | Retry; if it persists, report the `correlationId` to the operator |
+| <a id="not-ready"></a>`not-ready` | 503 | The instance is starting, shutting down, or the context is still being built or rebuilt | Retry after `Retry-After` seconds |
+| <a id="overloaded"></a>`overloaded` | 503 | The instance is at its admission limit | Retry after `Retry-After` seconds, or add instances |
+| <a id="tx-registry-unavailable"></a>`tx-registry-unavailable` | 503 | The HL7 terminology registry's list was never obtained, and the server is not on the built-in fallback list | Retry later, or use `txMode=none` |
+| <a id="insufficient-capacity"></a>`insufficient-capacity` | 503 | Reserved: listed in the OpenAPI definition, but not returned by 1.1.0 | |
