@@ -40,7 +40,9 @@ created is owned by the system organisation and is always shareable, and validat
 ## Reference (in the repository)
 
 - [Configuration](https://github.com/nazrulworld/fhir-validation-service/blob/main/specs/001-service-hardening/contracts/configuration.md):
-  every environment variable, with defaults and bounds
+  environment variables, with defaults and bounds (settings added later, such as `FV_VALIDATOR_API_KEY` and
+  `FV_ENABLED_FHIR_VERSIONS`, are listed in
+  [`.env.example`](https://github.com/nazrulworld/fhir-validation-service/blob/main/.env.example))
 - [OpenAPI definition](https://github.com/nazrulworld/fhir-validation-service/blob/main/src/main/resources/openapi.yaml)
 - [Changelog](https://github.com/nazrulworld/fhir-validation-service/blob/main/CHANGELOG.md)
 - [Load tests](https://github.com/nazrulworld/fhir-validation-service/blob/main/perf/README.md)
