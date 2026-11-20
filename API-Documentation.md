@@ -332,6 +332,9 @@ curl -H "Authorization: Bearer $FV_ADMIN_API_KEY" -H 'Content-Type: application/
   (`alias-conflict`).
 - When the IGs need different versions of the same package the include is refused (`dependency-conflict`), except
   for `hl7.terminology*` and `hl7.fhir.uv.extensions*`, where the highest version is used and named in `warnings`.
+  That exception covers dependencies only: when one of the two IGs is itself such a package and the other IG needs
+  a higher version of it, the include is refused, because the IGs you name are always in the context in the version
+  you name.
 - PATCH and DELETE take the key or the reversed pair; a single `name#version` never addresses a two-IG context.
   `"shareable": false` needs ownership of both IG packages.
 
@@ -708,7 +711,7 @@ values are listed below.
 |------|--------|---------|------------|
 | <a id="invalid-request"></a>`invalid-request` | 400 | The request is malformed: a parameter, a body field or a combination of them | Read `detail` and fix the request |
 | <a id="invalid-resource"></a>`invalid-resource` | 400 | The body is not a FHIR resource that can be parsed; `issues` says why | Fix the resource's syntax. A resource that parses but is invalid answers 200 with `"valid": false` instead |
-| <a id="dependency-conflict"></a>`dependency-conflict` | 400 | The two IGs of a two-IG include need different versions of the same package; `conflicts` names each package and the version each IG needs (1.2.0) | Include IG versions that agree on their dependencies. Differences in `hl7.terminology*` and `hl7.fhir.uv.extensions*` are not conflicts |
+| <a id="dependency-conflict"></a>`dependency-conflict` | 400 | The two IGs of a two-IG include need different versions of the same package; `conflicts` names each package and the version each IG needs (1.2.0) | Include IG versions that agree on their dependencies. Differences in `hl7.terminology*` and `hl7.fhir.uv.extensions*` dependencies are not conflicts; an IG you name is never replaced by another version of itself |
 | <a id="unknown-profile"></a>`unknown-profile` | 400 | A requested `profile` is not defined by the chosen IG, its dependencies or the core specification; `unresolvedProfiles` lists them. Nothing is validated | Check the URLs, or name the `ig` that defines them |
 | <a id="unsupported-fhir-version"></a>`unsupported-fhir-version` | 400 | The `{version}` path segment is not `STU3`, `R4`, `R4B` or `R5`, or this deployment doesn't serve it | See `fhirVersions.served` in `GET /health` |
 | <a id="package-source-not-allowed"></a>`package-source-not-allowed` | 400 | `downloadUrl` names a host that is not in `FV_PACKAGE_SOURCES` | Use a registry name, or ask the operator to allow the host |
