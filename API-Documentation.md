@@ -291,7 +291,8 @@ included changes nothing, and the response reports the existing owner and sharin
 
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
-| `igPackageId` | string | yes | | Package name |
+| `igPackageId` | string | yes, unless `igPackages` | | Package name |
+| `igPackages` | array of `{igPackageId, igPackageVersion}` | no | | One or two IG packages (1.2.0), instead of `igPackageId`/`igPackageVersion`. Two entries build one context from both IGs and their dependencies, keyed `A#a\|B#b` in the order given; see [Two-IG contexts](#two-ig-contexts) |
 | `igPackageVersion` | string | no | `latest` | An exact version, `latest` (the highest stored version), or a version series `N.x`, `N.x.x` or `N.N.x` (the highest matching stored version your organisation may use). The context is pinned to that concrete version; storing a newer matching version later does not change it |
 | `shareable` | boolean | no | `true` | Sharing of a newly included context. `false` is allowed only when your organisation owns the package (or you are the system organisation). Ignored, with a warning, when the context is already included |
 | `terminology` | [TerminologySettings](#terminologysettings) | no | | Terminology setting of the new context: its default, which a validation request can override with `tx`/`txMode`. Ignored, with a warning, for an already included context; change it with PATCH (no rebuild) |
@@ -301,15 +302,38 @@ included changes nothing, and the response reports the existing owner and sharin
 | Status | Meaning |
 |--------|---------|
 | 200 | IG included: [IncludeResponse](#includeresponse) |
-| 400 | `invalid-request` (e.g. the package does not declare this FHIR version, a malformed version, or a highest series match for another FHIR version); `tx-server-not-registered` (the terminology server is not in the HL7 terminology registry for this FHIR version) |
+| 400 | `invalid-request` (e.g. the package does not declare this FHIR version, a malformed version, or a highest series match for another FHIR version; both body forms, or 0 or more than 2 `igPackages`); `tx-server-not-registered` (the terminology server is not in the HL7 terminology registry for this FHIR version); `dependency-conflict` (two IGs need different versions of one package) |
 | 401 | `unauthorized` |
 | 403 | `forbidden` |
 | 404 | `package-not-found`: not stored, no version matching the series, or not usable by the caller |
+| 409 | `alias-conflict`: another two-IG context already starts with the same IG |
 | 413 | `package-too-large`: the context would not fit in this instance's heap (refused before it is committed) |
 | 422 | `fhir-version-disabled`: the FHIR version is supported but not enabled (`FV_ENABLED_FHIR_VERSIONS`) |
 | 424 | `dependency-not-found`: a dependency is not available to the caller (not named) |
 | 500 | `internal-error` |
 | 503 | `tx-registry-unavailable` (the registry's list was never obtained and the server is not on the built-in fallback list), `overloaded` |
+
+##### Two-IG contexts
+
+Since 1.2.0 a context can hold two IGs, like the validator CLI's repeated `-ig`:
+
+```bash
+curl -H "Authorization: Bearer $FV_ADMIN_API_KEY" -H 'Content-Type: application/json' --data '{"igPackages":[
+    {"igPackageId":"hl7.fhir.dk.core","igPackageVersion":"3.4.0"},
+    {"igPackageId":"dk.ehealth.sundhed.fhir.ig.core"}]}' http://localhost:8880/R4/validator
+```
+
+- The key is `A#a|B#b` in the order given (at most 256 characters); the response's `igPackages` lists both IGs with
+  their concrete versions, and `aliases` lists `B#b|A#a` and `A#a`.
+- Validate with `ig=A#a|B#b` or `ig=B#b|A#a` (URL-encode `#` as `%23` and `|` as `%7C`): the key is looked up first,
+  then the reversed pair. `X-Validation-Context` reports the key.
+- `ig=A#a` (exact version) reaches the two-IG context only while no single-IG context `A#a` is included; `ig=A` and
+  `ig=A#latest` only look at single-IG contexts. A first IG can start only one two-IG context per FHIR version
+  (`alias-conflict`).
+- When the IGs need different versions of the same package the include is refused (`dependency-conflict`), except
+  for `hl7.terminology*` and `hl7.fhir.uv.extensions*`, where the highest version is used and named in `warnings`.
+- PATCH and DELETE take the key or the reversed pair; a single `name#version` never addresses a two-IG context.
+  `"shareable": false` needs ownership of both IG packages.
 
 ```bash
 curl -H "Authorization: Bearer $FV_ADMIN_API_KEY" -H 'Content-Type: application/json' \
@@ -684,6 +708,7 @@ values are listed below.
 |------|--------|---------|------------|
 | <a id="invalid-request"></a>`invalid-request` | 400 | The request is malformed: a parameter, a body field or a combination of them | Read `detail` and fix the request |
 | <a id="invalid-resource"></a>`invalid-resource` | 400 | The body is not a FHIR resource that can be parsed; `issues` says why | Fix the resource's syntax. A resource that parses but is invalid answers 200 with `"valid": false` instead |
+| <a id="dependency-conflict"></a>`dependency-conflict` | 400 | The two IGs of a two-IG include need different versions of the same package; `conflicts` names each package and the version each IG needs (1.2.0) | Include IG versions that agree on their dependencies. Differences in `hl7.terminology*` and `hl7.fhir.uv.extensions*` are not conflicts |
 | <a id="unknown-profile"></a>`unknown-profile` | 400 | A requested `profile` is not defined by the chosen IG, its dependencies or the core specification; `unresolvedProfiles` lists them. Nothing is validated | Check the URLs, or name the `ig` that defines them |
 | <a id="unsupported-fhir-version"></a>`unsupported-fhir-version` | 400 | The `{version}` path segment is not `STU3`, `R4`, `R4B` or `R5`, or this deployment doesn't serve it | See `fhirVersions.served` in `GET /health` |
 | <a id="package-source-not-allowed"></a>`package-source-not-allowed` | 400 | `downloadUrl` names a host that is not in `FV_PACKAGE_SOURCES` | Use a registry name, or ask the operator to allow the host |
@@ -695,6 +720,7 @@ values are listed below.
 | <a id="method-not-allowed"></a>`method-not-allowed` | 405 | The path exists, but not with this HTTP method | Check the method in the endpoint table |
 | <a id="not-acceptable"></a>`not-acceptable` | 406 | `Accept` asks for a format the endpoint can't produce | Use one of the formats listed for the endpoint |
 | <a id="conflict"></a>`conflict` | 409 | Another organisation already stored this `name#version` | Use a different version, or ask the system organisation |
+| <a id="alias-conflict"></a>`alias-conflict` | 409 | Another two-IG context for this FHIR version already starts with the same IG, so `ig=A#a` would be ambiguous (1.2.0) | List the other IG first, or exclude the existing two-IG context |
 | <a id="package-too-large"></a>`package-too-large` | 413 | The package archive is too large, or its validator context would not fit in this instance's heap | Raise `FV_PACKAGE_MAX_COMPRESSED_MB` or `FV_MEMORY_LIMIT` (the JVM heap) |
 | <a id="payload-too-large"></a>`payload-too-large` | 413 | The request body is larger than `FV_HTTP_MAX_BODY_MB` | Send a smaller resource, or raise the limit |
 | <a id="unsupported-media-type"></a>`unsupported-media-type` | 415 | `Content-Type` is not one the endpoint accepts | Use `application/fhir+json`, `application/fhir+xml` or another listed type |
