@@ -25,6 +25,9 @@ OpenAPI file wins.
   header. Retry after that many seconds, on the same or another instance.
 - **Limits**: a request body may be at most `FV_HTTP_MAX_BODY_MB` (20 MB by default). IG uploads are limited instead
   by `FV_PACKAGE_MAX_COMPRESSED_MB` (50 MB by default).
+- **Rate limits** (1.4.0): validation requests are limited per API key and per organisation, per rolling minute. Above
+  a limit the answer is **429** [`rate-limited`](#rate-limited) with `Retry-After`; responses to a limited key carry
+  `RateLimit-*` headers. See [[API Throttling and Rate Limits]].
 
 ## Authentication
 
@@ -167,6 +170,9 @@ an IG version that was included with [`POST /{version}/validator`](#post-version
 | `X-Tx-Mode` | Terminology mode used: `none`, `server` or `ecosystem` (1.1.0) |
 | `X-Tx-Server` | Base URL of the terminology server used. For `ecosystem`, the `tx` value or the context's server; absent when the registry's default server is used, and for `none` (1.1.0) |
 | `X-Tx-Source` | `request` (`tx` or `txMode` given) or `context` (the context's default) (1.1.0) |
+| `RateLimit-Limit` | The per-minute limit (the key's or its organisation's) that leaves the least room. Only for a rate-limited key, and on every response to it, not only 200 (1.4.0) |
+| `RateLimit-Remaining` | Requests still allowed in the current rolling minute, after this one (1.4.0) |
+| `RateLimit-Reset` | Seconds until the allowance next grows (1.4.0) |
 
 **Terminology.** A context whose terminology mode is `server` or `ecosystem` checks codes that can't be decided from
 its packages with an allowlisted terminology server. A code that could not be checked (server unavailable, time budget
@@ -199,8 +205,9 @@ without the `X-Tx-*` headers. Rely on them once every instance runs 1.1.0.
 | 413 | `payload-too-large`: body larger than `FV_HTTP_MAX_BODY_MB` |
 | 415 | `unsupported-media-type` |
 | 424 | `dependency-not-found`: a dependency of the `ig` package is not available to the caller (not named) |
+| 429 | `rate-limited`: the key's or its organisation's per-minute limit was reached, with `Retry-After`. Nothing is validated and the request counts towards no limit (1.4.0); see [[API Throttling and Rate Limits]] |
 | 500 | `internal-error` |
-| 503 | `not-ready` (an included context is still being built or rebuilt), `overloaded`, with `Retry-After`; `tx-registry-unavailable` (`tx` given, and no registry list was ever obtained) |
+| 503 | `not-ready` (an included context is still being built or rebuilt, or the instance is still starting), `overloaded`, with `Retry-After`; `tx-registry-unavailable` (`tx` given, and no registry list was ever obtained) |
 
 **Examples**
 
@@ -692,6 +699,9 @@ RFC 9457 problem details, media type `application/problem+json`.
 | `correlationId` | string | yes | Same as the `X-Request-Id` response header |
 | `issues` | array of [ValidationMessage](#validationmessage) | no | Present only for type `invalid-resource` |
 | `unresolvedProfiles` | array of string | no | Present only for type `unknown-profile`: every requested entry that did not resolve, after trimming and de-duplication, in request order |
+| `scope` | string | no | Present only for type `rate-limited`: `key` or `organisation`, the limit that was reached (1.4.0) |
+| `limit` | integer | no | Present only for type `rate-limited`: that per-minute limit (1.4.0) |
+| `retryAfterSeconds` | integer | no | Present only for type `rate-limited`: the same value as `Retry-After` (1.4.0) |
 
 ```json
 {
@@ -729,6 +739,7 @@ values are listed below.
 | <a id="unsupported-media-type"></a>`unsupported-media-type` | 415 | `Content-Type` is not one the endpoint accepts | Use `application/fhir+json`, `application/fhir+xml` or another listed type |
 | <a id="package-unsafe"></a>`package-unsafe` | 422 | The archive was refused for safety: path traversal, too many entries, or too high an expansion ratio | Check the archive; it is not a normal IG package |
 | <a id="fhir-version-disabled"></a>`fhir-version-disabled` | 422 | The FHIR version is supported but not enabled on this deployment (`FV_ENABLED_FHIR_VERSIONS`) | Use an enabled version, or ask the operator to enable it |
+| <a id="rate-limited"></a>`rate-limited` | 429 | The API key's or its organisation's per-minute validation limit was reached; `scope`, `limit` and `retryAfterSeconds` say which and how long to wait (1.4.0) | Retry after `Retry-After` seconds; ask the operator for a higher limit. See [[API Throttling and Rate Limits]] |
 | <a id="dependency-not-found"></a>`dependency-not-found` | 424 | A dependency of the IG package is not available to the caller (it is not named) | Ask the owner to share it, or store your own copy |
 | <a id="internal-error"></a>`internal-error` | 500 | An unexpected error | Retry; if it persists, report the `correlationId` to the operator |
 | <a id="not-ready"></a>`not-ready` | 503 | The instance is starting, shutting down, or the context is still being built or rebuilt | Retry after `Retry-After` seconds |

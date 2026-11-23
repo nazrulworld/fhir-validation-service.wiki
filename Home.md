@@ -26,6 +26,7 @@ With access control on (the default):
 
 - 🔐 API keys for everything: ADMIN keys for IG management, VALIDATE keys for validation
 - 🏢 Organisations own their IG packages and validator contexts, and choose whether to share them
+- 🚦 Rate limits per API key and per organisation, shared across instances (1.4.0)
 
 Setting `FV_GLOBAL_DISABLED_ACL_SECURITY=true` turns this off (public mode). No endpoint needs a key, everything
 created is owned by the system organisation and is always shareable, and validation sees shareable content only. See
@@ -36,6 +37,8 @@ created is owned by the system organisation and is always shareable, and validat
 - [[Installation Guide]]: Docker Compose with the published image, Compose from a source checkout, or the jar with
   your own PostgreSQL
 - [[API Documentation]]: endpoints, requests and responses
+- [[API Throttling and Rate Limits]]: per-key and per-organisation limits, the 429 response and `RateLimit-*` headers,
+  and how operators manage them (1.4.0)
 
 ## Reference (in the repository)
 
