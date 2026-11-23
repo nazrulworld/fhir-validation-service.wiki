@@ -196,9 +196,10 @@ counts in memory and exchanges counts in the background.
   about 4 a minute).
 - **Accepted exception**: a limit *smaller than the number of instances* (e.g. 1 on 3 instances) can be exceeded by up
   to the number of other instances.
-- **A new instance** reports not ready (`rate limits not loaded`) until the others count it: about two seconds (two
-  sync intervals) after it has read the limits. A load balancer that follows readiness sends it no requests before
-  that, so adding an instance never takes the service past a limit.
+- **A new instance** reports not ready until the others count it: `rate limits not loaded` while it reads the limits,
+  then `rate limits warming up (waiting for the other instances to count this one)` for about two seconds (two sync
+  intervals). A load balancer that follows readiness sends it no requests before that, so adding an instance never
+  takes the service past a limit. If the database can't be reached, warm-up ends at once (local mode, below).
 
 The counts live in two `UNLOGGED` tables, `throttle_counts` and `throttle_instances`. Instances delete rows older than
 two minutes themselves, so nothing needs to be scheduled. Losing the tables (a database crash or failover) only resets
