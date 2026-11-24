@@ -4,7 +4,7 @@ The FHIR Validation Service API validates FHIR resources (STU3, R4, R4B, R5) aga
 included Implementation Guide (IG) package, and manages stored IG packages and validator contexts. This page is
 based on the
 [OpenAPI definition](https://github.com/nazrulworld/fhir-validation-service/blob/main/src/main/resources/openapi.yaml)
-(API version **1.1.0**), which the documentation site also renders as a full reference; when the two disagree, the
+(API version **1.0.0**), which the documentation site also renders as a full reference; when the two disagree, the
 OpenAPI file wins.
 
 **Base URL**: `http://localhost:8880` (replace with your server). To install the service, see [[Installation Guide]].
@@ -25,7 +25,7 @@ OpenAPI file wins.
   header. Retry after that many seconds, on the same or another instance.
 - **Limits**: a request body may be at most `FV_HTTP_MAX_BODY_MB` (20 MB by default). IG uploads are limited instead
   by `FV_PACKAGE_MAX_COMPRESSED_MB` (50 MB by default).
-- **Rate limits** (1.4.0): validation requests are limited per API key and per organisation, per rolling minute. Above
+- **Rate limits**: validation requests are limited per API key and per organisation, per rolling minute. Above
   a limit the answer is **429** [`rate-limited`](#rate-limited) with `Retry-After`; responses to a limited key carry
   `RateLimit-*` headers. See [[API Throttling and Rate Limits]].
 
@@ -118,12 +118,12 @@ Use it for readiness probes and load balancer health checks. Operation id `healt
 Prometheus metrics in the text exposition format (`text/plain`). Operation id `metricsApiScrape`. Among them:
 
 - validation: `fv_validations_total` (by outcome), `fv_validation_seconds`, `fv_validation_pending`,
-  `fv_validations_tx_source_total` (by terminology source, 1.1.0)
+  `fv_validations_tx_source_total` (by terminology source)
 - validator contexts: `fv_validator_ready`, `fv_validator_contexts`, `fv_snapshot_package_size_bytes`,
   `fv_config_revision`
-- shared package definitions (1.1.0): `fv_packages_shared_entries`, `fv_packages_shared_expanded_bytes`,
+- shared package definitions: `fv_packages_shared_entries`, `fv_packages_shared_expanded_bytes`,
   `fv_packages_shared_retained_estimate_bytes`, `fv_packages_shared_lookups_total`
-- terminology code cache (1.1.0): `fv_tx_code_cache_size`, `fv_tx_code_cache_misses_total`,
+- terminology code cache: `fv_tx_code_cache_size`, `fv_tx_code_cache_misses_total`,
   `fv_tx_code_cache_invalidations_total`
 
 Scrape the endpoint for the full set.
@@ -146,8 +146,8 @@ an IG version that was included with [`POST /{version}/validator`](#post-version
 | `version` | path | yes | FHIR version: `STU3`, `R4`, `R4B` or `R5` |
 | `ig` | query | no | The one IG package to validate against: `name#version`, `name#latest` or `name` (at most 256 characters). Without a version, or with `latest`, the highest included version you may use is chosen and the response reports it. A version series such as `name#1.2.x` is rejected (400). The trial validator key, and every caller in public mode, can name shareable packages only |
 | `profile` | query | no | Comma-separated canonical URLs of profiles to validate against, in addition to `meta.profile`. Each must be defined by the chosen `ig` package, its dependencies or the core specification (the core specification only when `ig` is absent), and is matched exactly against `url` or `url\|version`. Profiles are never downloaded. At most 10 distinct profiles, each at most 1024 characters |
-| `tx` | query | no | Terminology server for this request only (1.1.0): an http(s) base URL, at most 512 characters, without query, fragment or user info. It must be on the HL7 terminology registry's allowlist for this FHIR version; no call is made to a server that is not allowed. The resource itself is never sent to the server. Not allowed with `txMode=none` |
-| `txMode` | query | no | Terminology mode for this request only (1.1.0): `none`, `server` or `ecosystem` (exact lower-case values). Absent: the context's mode, or `server` when only `tx` is given |
+| `tx` | query | no | Terminology server for this request only: an http(s) base URL, at most 512 characters, without query, fragment or user info. It must be on the HL7 terminology registry's allowlist for this FHIR version; no call is made to a server that is not allowed. The resource itself is never sent to the server. Not allowed with `txMode=none` |
+| `txMode` | query | no | Terminology mode for this request only: `none`, `server` or `ecosystem` (exact lower-case values). Absent: the context's mode, or `server` when only `tx` is given |
 
 **Request body** (required): the resource, as `application/json` or `application/fhir+json`, or as
 `application/xml`, `application/fhir+xml` or `text/xml`.
@@ -167,12 +167,12 @@ an IG version that was included with [`POST /{version}/validator`](#post-version
 | `X-Validation-Context` | The IG package (`name#version`) the result came from, or `base` for the core-only context |
 | `X-Validation-Context-Owner` | Short name of the organisation owning the context (the system organisation for `base`) |
 | `X-Validation-Context-Shareable` | `true` or `false` |
-| `X-Tx-Mode` | Terminology mode used: `none`, `server` or `ecosystem` (1.1.0) |
-| `X-Tx-Server` | Base URL of the terminology server used. For `ecosystem`, the `tx` value or the context's server; absent when the registry's default server is used, and for `none` (1.1.0) |
-| `X-Tx-Source` | `request` (`tx` or `txMode` given) or `context` (the context's default) (1.1.0) |
-| `RateLimit-Limit` | The per-minute limit (the key's or its organisation's) that leaves the least room. Only for a rate-limited key, and on every response to it, not only 200 (1.4.0) |
-| `RateLimit-Remaining` | Requests still allowed in the current rolling minute, after this one (1.4.0) |
-| `RateLimit-Reset` | Seconds until the allowance next grows (1.4.0) |
+| `X-Tx-Mode` | Terminology mode used: `none`, `server` or `ecosystem` |
+| `X-Tx-Server` | Base URL of the terminology server used. For `ecosystem`, the `tx` value or the context's server; absent when the registry's default server is used, and for `none` |
+| `X-Tx-Source` | `request` (`tx` or `txMode` given) or `context` (the context's default) |
+| `RateLimit-Limit` | The per-minute limit (the key's or its organisation's) that leaves the least room. Only for a rate-limited key, and on every response to it, not only 200 |
+| `RateLimit-Remaining` | Requests still allowed in the current rolling minute, after this one |
+| `RateLimit-Reset` | Seconds until the allowance next grows |
 
 **Terminology.** A context whose terminology mode is `server` or `ecosystem` checks codes that can't be decided from
 its packages with an allowlisted terminology server. A code that could not be checked (server unavailable, time budget
@@ -189,9 +189,6 @@ With D the context's setting (`none` for the base context and for a context with
 | `txMode=ecosystem` | the registry's routing, with `tx` (or D's server, if D is `ecosystem`) as the default server |
 | `txMode=none` | no terminology server (400 `invalid-request` together with `tx`) |
 
-During a rolling upgrade, instances still on 1.0.0 ignore `tx` and `txMode`: they answer with the context's setting and
-without the `X-Tx-*` headers. Rely on them once every instance runs 1.1.0.
-
 **Responses**
 
 | Status | Meaning |
@@ -205,7 +202,7 @@ without the `X-Tx-*` headers. Rely on them once every instance runs 1.1.0.
 | 413 | `payload-too-large`: body larger than `FV_HTTP_MAX_BODY_MB` |
 | 415 | `unsupported-media-type` |
 | 424 | `dependency-not-found`: a dependency of the `ig` package is not available to the caller (not named) |
-| 429 | `rate-limited`: the key's or its organisation's per-minute limit was reached, with `Retry-After`. Nothing is validated and the request counts towards no limit (1.4.0); see [[API Throttling and Rate Limits]] |
+| 429 | `rate-limited`: the key's or its organisation's per-minute limit was reached, with `Retry-After`. Nothing is validated and the request counts towards no limit; see [[API Throttling and Rate Limits]] |
 | 500 | `internal-error` |
 | 503 | `not-ready` (an included context is still being built or rebuilt, or the instance is still starting), `overloaded`, with `Retry-After`; `tx-registry-unavailable` (`tx` given, and no registry list was ever obtained) |
 
@@ -299,7 +296,7 @@ included changes nothing, and the response reports the existing owner and sharin
 | Field | Type | Required | Default | Description |
 |-------|------|----------|---------|-------------|
 | `igPackageId` | string | yes, unless `igPackages` | | Package name |
-| `igPackages` | array of `{igPackageId, igPackageVersion}` | no | | One or two IG packages (1.2.0), instead of `igPackageId`/`igPackageVersion`. Two entries build one context from both IGs and their dependencies, keyed `A#a\|B#b` in the order given; see [Two-IG contexts](#two-ig-contexts) |
+| `igPackages` | array of `{igPackageId, igPackageVersion}` | no | | One or two IG packages, instead of `igPackageId`/`igPackageVersion`. Two entries build one context from both IGs and their dependencies, keyed `A#a\|B#b` in the order given; see [Two-IG contexts](#two-ig-contexts) |
 | `igPackageVersion` | string | no | `latest` | An exact version, `latest` (the highest stored version), or a version series `N.x`, `N.x.x` or `N.N.x` (the highest matching stored version your organisation may use). The context is pinned to that concrete version; storing a newer matching version later does not change it |
 | `shareable` | boolean | no | `true` | Sharing of a newly included context. `false` is allowed only when your organisation owns the package (or you are the system organisation). Ignored, with a warning, when the context is already included |
 | `terminology` | [TerminologySettings](#terminologysettings) | no | | Terminology setting of the new context: its default, which a validation request can override with `tx`/`txMode`. Ignored, with a warning, for an already included context; change it with PATCH (no rebuild) |
@@ -322,7 +319,7 @@ included changes nothing, and the response reports the existing owner and sharin
 
 ##### Two-IG contexts
 
-Since 1.2.0 a context can hold two IGs, like the validator CLI's repeated `-ig`:
+A context can hold two IGs, like the validator CLI's repeated `-ig`:
 
 ```bash
 curl -H "Authorization: Bearer $FV_ADMIN_API_KEY" -H 'Content-Type: application/json' --data '{"igPackages":[
@@ -355,7 +352,7 @@ curl -H "Authorization: Bearer $FV_ADMIN_API_KEY" -H 'Content-Type: application/
 
 Change sharing, ownership or terminology of an included context. The context's owner or the system organisation may
 change `shareable`; only the system organisation may transfer ownership (`owner`) to another active organisation.
-Access changes take effect without a rebuild. Since 1.1.0 a terminology change doesn't rebuild the context either: it
+Access changes take effect without a rebuild. A terminology change doesn't rebuild the context either: it
 applies from the next validation on every instance, within the propagation window, and setting the same terminology
 again changes nothing. Also works for a context that is inactive because its FHIR version is not enabled: the change is
 stored and applies when the version is enabled again. Operation id
@@ -699,9 +696,9 @@ RFC 9457 problem details, media type `application/problem+json`.
 | `correlationId` | string | yes | Same as the `X-Request-Id` response header |
 | `issues` | array of [ValidationMessage](#validationmessage) | no | Present only for type `invalid-resource` |
 | `unresolvedProfiles` | array of string | no | Present only for type `unknown-profile`: every requested entry that did not resolve, after trimming and de-duplication, in request order |
-| `scope` | string | no | Present only for type `rate-limited`: `key` or `organisation`, the limit that was reached (1.4.0) |
-| `limit` | integer | no | Present only for type `rate-limited`: that per-minute limit (1.4.0) |
-| `retryAfterSeconds` | integer | no | Present only for type `rate-limited`: the same value as `Retry-After` (1.4.0) |
+| `scope` | string | no | Present only for type `rate-limited`: `key` or `organisation`, the limit that was reached |
+| `limit` | integer | no | Present only for type `rate-limited`: that per-minute limit |
+| `retryAfterSeconds` | integer | no | Present only for type `rate-limited`: the same value as `Retry-After` |
 
 ```json
 {
@@ -721,7 +718,7 @@ values are listed below.
 |------|--------|---------|------------|
 | <a id="invalid-request"></a>`invalid-request` | 400 | The request is malformed: a parameter, a body field or a combination of them | Read `detail` and fix the request |
 | <a id="invalid-resource"></a>`invalid-resource` | 400 | The body is not a FHIR resource that can be parsed; `issues` says why | Fix the resource's syntax. A resource that parses but is invalid answers 200 with `"valid": false` instead |
-| <a id="dependency-conflict"></a>`dependency-conflict` | 400 | The two IGs of a two-IG include need different versions of the same package; `conflicts` names each package and the version each IG needs (1.2.0) | Include IG versions that agree on their dependencies. Differences in `hl7.terminology*` and `hl7.fhir.uv.extensions*` dependencies are not conflicts; an IG you name is never replaced by another version of itself |
+| <a id="dependency-conflict"></a>`dependency-conflict` | 400 | The two IGs of a two-IG include need different versions of the same package; `conflicts` names each package and the version each IG needs | Include IG versions that agree on their dependencies. Differences in `hl7.terminology*` and `hl7.fhir.uv.extensions*` dependencies are not conflicts; an IG you name is never replaced by another version of itself |
 | <a id="unknown-profile"></a>`unknown-profile` | 400 | A requested `profile` is not defined by the chosen IG, its dependencies or the core specification; `unresolvedProfiles` lists them. Nothing is validated | Check the URLs, or name the `ig` that defines them |
 | <a id="unsupported-fhir-version"></a>`unsupported-fhir-version` | 400 | The `{version}` path segment is not `STU3`, `R4`, `R4B` or `R5`, or this deployment doesn't serve it | See `fhirVersions.served` in `GET /health` |
 | <a id="package-source-not-allowed"></a>`package-source-not-allowed` | 400 | `downloadUrl` names a host that is not in `FV_PACKAGE_SOURCES` | Use a registry name, or ask the operator to allow the host |
@@ -733,16 +730,16 @@ values are listed below.
 | <a id="method-not-allowed"></a>`method-not-allowed` | 405 | The path exists, but not with this HTTP method | Check the method in the endpoint table |
 | <a id="not-acceptable"></a>`not-acceptable` | 406 | `Accept` asks for a format the endpoint can't produce | Use one of the formats listed for the endpoint |
 | <a id="conflict"></a>`conflict` | 409 | Another organisation already stored this `name#version` | Use a different version, or ask the system organisation |
-| <a id="alias-conflict"></a>`alias-conflict` | 409 | Another two-IG context for this FHIR version already starts with the same IG, so `ig=A#a` would be ambiguous (1.2.0) | List the other IG first, or exclude the existing two-IG context |
+| <a id="alias-conflict"></a>`alias-conflict` | 409 | Another two-IG context for this FHIR version already starts with the same IG, so `ig=A#a` would be ambiguous | List the other IG first, or exclude the existing two-IG context |
 | <a id="package-too-large"></a>`package-too-large` | 413 | The package archive is too large, or its validator context would not fit in this instance's heap | Raise `FV_PACKAGE_MAX_COMPRESSED_MB` or `FV_MEMORY_LIMIT` (the JVM heap) |
 | <a id="payload-too-large"></a>`payload-too-large` | 413 | The request body is larger than `FV_HTTP_MAX_BODY_MB` | Send a smaller resource, or raise the limit |
 | <a id="unsupported-media-type"></a>`unsupported-media-type` | 415 | `Content-Type` is not one the endpoint accepts | Use `application/fhir+json`, `application/fhir+xml` or another listed type |
 | <a id="package-unsafe"></a>`package-unsafe` | 422 | The archive was refused for safety: path traversal, too many entries, or too high an expansion ratio | Check the archive; it is not a normal IG package |
 | <a id="fhir-version-disabled"></a>`fhir-version-disabled` | 422 | The FHIR version is supported but not enabled on this deployment (`FV_ENABLED_FHIR_VERSIONS`) | Use an enabled version, or ask the operator to enable it |
-| <a id="rate-limited"></a>`rate-limited` | 429 | The API key's or its organisation's per-minute validation limit was reached; `scope`, `limit` and `retryAfterSeconds` say which and how long to wait (1.4.0) | Retry after `Retry-After` seconds; ask the operator for a higher limit. See [[API Throttling and Rate Limits]] |
+| <a id="rate-limited"></a>`rate-limited` | 429 | The API key's or its organisation's per-minute validation limit was reached; `scope`, `limit` and `retryAfterSeconds` say which and how long to wait | Retry after `Retry-After` seconds; ask the operator for a higher limit. See [[API Throttling and Rate Limits]] |
 | <a id="dependency-not-found"></a>`dependency-not-found` | 424 | A dependency of the IG package is not available to the caller (it is not named) | Ask the owner to share it, or store your own copy |
 | <a id="internal-error"></a>`internal-error` | 500 | An unexpected error | Retry; if it persists, report the `correlationId` to the operator |
 | <a id="not-ready"></a>`not-ready` | 503 | The instance is starting, shutting down, or the context is still being built or rebuilt | Retry after `Retry-After` seconds |
 | <a id="overloaded"></a>`overloaded` | 503 | The instance is at its admission limit | Retry after `Retry-After` seconds, or add instances |
 | <a id="tx-registry-unavailable"></a>`tx-registry-unavailable` | 503 | The HL7 terminology registry's list was never obtained, and the server is not on the built-in fallback list | Retry later, or use `txMode=none` |
-| <a id="insufficient-capacity"></a>`insufficient-capacity` | 503 | Reserved: listed in the OpenAPI definition, but not returned by 1.1.0 | |
+| <a id="insufficient-capacity"></a>`insufficient-capacity` | 503 | Reserved: listed in the OpenAPI definition, but not returned by this release | |

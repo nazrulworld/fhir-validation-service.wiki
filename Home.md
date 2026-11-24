@@ -26,7 +26,7 @@ With access control on (the default):
 
 - 🔐 API keys for everything: ADMIN keys for IG management, VALIDATE keys for validation
 - 🏢 Organisations own their IG packages and validator contexts, and choose whether to share them
-- 🚦 Rate limits per API key and per organisation, shared across instances (1.4.0)
+- 🚦 Rate limits per API key and per organisation, shared across instances
 
 Setting `FV_GLOBAL_DISABLED_ACL_SECURITY=true` turns this off (public mode). No endpoint needs a key, everything
 created is owned by the system organisation and is always shareable, and validation sees shareable content only. See
@@ -38,7 +38,7 @@ created is owned by the system organisation and is always shareable, and validat
   your own PostgreSQL
 - [[API Documentation]]: endpoints, requests and responses
 - [[API Throttling and Rate Limits]]: per-key and per-organisation limits, the 429 response and `RateLimit-*` headers,
-  and how operators manage them (1.4.0)
+  and how operators manage them
 
 ## Reference (in the repository)
 
@@ -86,7 +86,7 @@ curl -X POST http://127.0.0.1:8880/R4/validate \
 > machine. To run with API keys, follow the [[Installation Guide]] and read
 > [Turning access control off](https://github.com/nazrulworld/fhir-validation-service/blob/main/docs/operations.md#turning-access-control-off-public-mode).
 
-`FV_TAG=latest` follows the newest release. Pin an exact version (for example `FV_TAG=1.1.0`) for anything you keep
+`FV_TAG=latest` follows the newest release. Pin an exact version (for example `FV_TAG=1.0.0`) for anything you keep
 running.
 
 The answer is a JSON summary. To get a FHIR `OperationOutcome` instead, add `-H 'Accept: application/fhir+json'`

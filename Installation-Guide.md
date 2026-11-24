@@ -1,6 +1,6 @@
 # Installation Guide
 
-This page explains how to install and run the FHIR Validation Service (current release: 1.1.0). It matches the
+This page explains how to install and run the FHIR Validation Service (current release: 1.0.0). It matches the
 [README](https://github.com/nazrulworld/fhir-validation-service#installation). For the API itself, see [[API Documentation]].
 
 ## Requirements
@@ -50,8 +50,8 @@ Images are published to `ghcr.io/nazrulworld/fhir-validation-service` for `linux
 
 | Tag | Meaning |
 |-----|---------|
-| `1.1.0` | an exact release (recommended for production: pin it) |
-| `1.1` | the newest patch release of 1.1 |
+| `1.0.0` | an exact release (recommended for production: pin it) |
+| `1.0` | the newest patch release of 1.0 |
 | `latest` | the newest release |
 | `sha-<commit>` | a build of `main` at that commit (unreleased; for testing) |
 
@@ -63,7 +63,7 @@ Pin `FV_TAG` to an exact release in production, so a pull never upgrades without
 mkdir fhir-validation && cd fhir-validation
 
 cat > .env <<EOF
-FV_TAG=1.1.0
+FV_TAG=1.0.0
 PG_PASSWORD=$(openssl rand -hex 24)
 FV_ADMIN_API_KEY=$(openssl rand -hex 32)
 FV_VALIDATOR_API_KEY=$(openssl rand -hex 32)
@@ -216,7 +216,7 @@ or `verify-full`.
 **3. Download the jar**
 
 ```bash
-VERSION=1.1.0
+VERSION=1.0.0
 curl -fLO "https://github.com/nazrulworld/fhir-validation-service/releases/download/v${VERSION}/fhir-validation-service-${VERSION}.jar"
 ```
 

@@ -1,6 +1,6 @@
 # API Throttling and Rate Limits
 
-From **1.4.0**, validation requests (`POST /{version}/validate`) are limited per API key and per organisation, as a
+Validation requests (`POST /{version}/validate`) are limited per API key and per organisation, as a
 number of requests per rolling minute. A busy or misbehaving client can no longer use up the capacity every other
 client shares, and an organisation can't get around its limit by creating more keys.
 
@@ -34,7 +34,7 @@ and it uses up nothing at either level.
 default for its level. If an operator removes a default, keys (or organisations) without their own limit are not
 limited at that level. A level with no limit at all is neither counted nor reported in the headers.
 
-**Starting values** (a fresh installation, or the upgrade to 1.4.0; operators can change all of them):
+**Starting values** (a fresh installation; operators can change all of them):
 
 | What | Requests per minute |
 |------|--------------------:|
@@ -271,4 +271,4 @@ the limits are checked.
 - [Operations: Rate limits](https://github.com/nazrulworld/fhir-validation-service/blob/main/docs/operations.md#rate-limits)
 - [Specification (spec 014)](https://github.com/nazrulworld/fhir-validation-service/blob/main/specs/014-api-throttling/spec.md)
 - [Changelog](https://github.com/nazrulworld/fhir-validation-service/blob/main/CHANGELOG.md)
-- [Performance results](https://github.com/nazrulworld/fhir-validation-service/blob/main/perf/results-1.4.0.md)
+- [Performance results](https://github.com/nazrulworld/fhir-validation-service/blob/main/perf/results-1.0.0.md)
